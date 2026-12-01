@@ -1,0 +1,46 @@
+# SPDX-FileCopyrightText: NOI Techpark <digital@noi.bz.it>
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+name: 'Scaleway S3 bucket sync'
+description: 'Upload the given folder to a Scaleway Object Storage bucket, missing files get deleted'
+
+inputs:
+  working-directory:
+    description: 'The working directory'
+    required: false
+    default: '.'
+  scw-access-key:
+    description: 'The Scaleway access key ID'
+    required: true
+  scw-secret-key:
+    description: 'The Scaleway secret key'
+    required: true
+  scw-region:
+    description: 'The Scaleway region of the bucket'
+    default: fr-par
+  s3-bucket-name:
+    description: 'The bucket name'
+    required: true
+  folder:
+    description: 'The folder that should be synced'
+    required: true
+    default: './dist'
+
+runs:
+  using: "composite"
+  steps:
+    # Scaleway Object Storage is S3-compatible; the AWS CLI on the runner only needs its endpoint.
+    # Newer AWS CLIs send checksum headers that Scaleway rejects, hence when_required.
+    - name: Sync files to Scaleway bucket
+      working-directory: ${{ inputs.working-directory }}
+      shell: bash
+      env:
+        AWS_ACCESS_KEY_ID: ${{ inputs.scw-access-key }}
+        AWS_SECRET_ACCESS_KEY: ${{ inputs.scw-secret-key }}
+        AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+        AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+        SCW_REGION: ${{ inputs.scw-region }}
+        BUCKET: ${{ inputs.s3-bucket-name }}
+        FOLDER: ${{ inputs.folder }}
+      run: aws s3 sync --delete --region "$SCW_REGION" --endpoint-url "https://s3.$SCW_REGION.scw.cloud" "$FOLDER" "s3://$BUCKET"
