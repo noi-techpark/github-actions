@@ -4,7 +4,6 @@
 
 import core from "@actions/core";
 import fs from "fs";
-import validate from "./validator/validator.js"
 
 function dbg(str) {
     core.debug(str);
@@ -58,7 +57,31 @@ function originTest(path, keyword, fileExt) {
     }).reduce((prev, current) => prev || current, false);
 }
 
-function manifestTest() {
+async function download(url) {
+    const response = await fetch(url);
+    if (!response.ok) {
+        throw new Error(`Download of ${url} failed: ${response.status} ${response.statusText}`);
+    }
+    return response.text();
+}
+
+// The store serves its validator as an ES module importing the schema from ../schemas/, so both are
+// placed side by side under / and the JSON import gets the attribute Node requires.
+async function loadValidator(storeUrl) {
+    const base = storeUrl.replace(/\/+$/, "");
+    info(`Validating against the manifest schema of ${base}`);
+    const schema = await download(`${base}/schemas/wcs-manifest-schema.json`);
+    const validator = await download(`${base}/validator/validator.js`);
+
+    fs.mkdirSync("/schemas", { recursive: true });
+    fs.mkdirSync("/validator", { recursive: true });
+    fs.writeFileSync("/schemas/wcs-manifest-schema.json", schema);
+    fs.writeFileSync("/validator/validator.js", validator.replace(/import.*from.*\.json'/, "$& with { type: 'json' }"));
+
+    return (await import("/validator/validator.js")).default;
+}
+
+function manifestTest(validate) {
     let manifestStr = fs.readFileSync("wcs-manifest.json", "utf-8");
     let validator = validate(manifestStr);
     let errors = validator.errors;
@@ -84,6 +107,8 @@ function logoTest() {
 }
 
 try {
+    process.chdir(core.getInput("working-directory"));
+
     // Origin Test
     const originTestEnabled = core.getBooleanInput("origin-test-enabled");
     const originTestDirectory = core.getInput("origin-test-directory");
@@ -106,7 +131,7 @@ try {
     }
 
     // Manifest Test
-    const manifestTestEnabled = core.getBooleanInput("origin-test-enabled");
+    const manifestTestEnabled = core.getBooleanInput("manifest-test-enabled");
 
     if (manifestTestEnabled) {
         info(`Testing manifest file is enabled`);
@@ -115,7 +140,7 @@ try {
     }
 
     if (manifestTestEnabled) {
-        if (!manifestTest()) {
+        if (!manifestTest(await loadValidator(core.getInput("store-url")))) {
             setFailed("Manifest test")
         } else {
             setSucceeded("Manifest Test")

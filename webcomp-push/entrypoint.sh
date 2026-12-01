@@ -6,4 +6,6 @@
 
 set -euxo pipefail
 
-python3 /webcompstore-cli.py --push $1
+cd "${2:-.}"
+
+python3 /webcompstore-cli.py --push "$1"

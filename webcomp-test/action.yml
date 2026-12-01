@@ -29,7 +29,15 @@ inputs:
     description: 'Enable testing for the existence of a wcs-logo.png file at the projects root'
     required: false
     default: true
-  
+  working-directory:
+    description: 'The directory, relative to the workspace, that holds wcs-manifest.json, wcs-logo.png and the origin test directory'
+    required: false
+    default: '.'
+  store-url:
+    description: 'The webcomponent store whose manifest schema and validator the manifest test uses, such as the test store before a component is pushed there'
+    required: false
+    default: 'https://webcomponents.opendatahub.com'
+
 runs:
   using: 'docker'
   image: 'Dockerfile'

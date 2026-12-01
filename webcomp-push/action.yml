@@ -16,12 +16,17 @@ inputs:
     description: 'To push to the production store, set "true"'
     required: true
     default: 'false'
-  
+  working-directory:
+    description: 'The directory, relative to the workspace, that holds wcs-manifest.json, wcs-logo.png and the dist files'
+    required: false
+    default: '.'
+
 runs:
   using: 'docker'
   image: 'Dockerfile'
   args:
     - ${{ inputs.version-tag }}
+    - ${{ inputs.working-directory }}
   env: 
     # TEST
     API_URL_TEST: https://api.webcomponents.opendatahub.testingmachine.eu/
